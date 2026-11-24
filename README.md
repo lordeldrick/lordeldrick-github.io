@@ -1,5 +1,8 @@
 **Website Experiment**
 
-I am redesigning my wife's website and looking at current accessible trends.
+I am redesigning a music school page.
 
-So far they are the only notes - more to be added.
+Design: Onepage layout.
+Fun: Interractive keyboard that works full screen on small screens.
+Purpose: Update original.
+Cause for redesign: last design outdated, moving host and opportunity.
