@@ -200,8 +200,15 @@
 
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: var(--header-offset, 148px);
     text-size-adjust: 100%;
     -webkit-text-size-adjust: 100%;
+  }
+
+  section[id],
+  main[id],
+  [id="accessibility-statement"] {
+    scroll-margin-top: var(--header-offset, 148px);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -376,6 +383,30 @@
     background-color: var(--color-surface-subtle);
   }
 
+  .nav-link[aria-current="location"] {
+    background-color: var(--color-surface-subtle);
+    color: var(--color-primary);
+    box-shadow: inset 0 -3px 0 var(--color-primary);
+  }
+
+  /* Decorative Musical Stave Section Divider (Inherits Theme Border) */
+  .stave-divider {
+    display: flex;
+    justify-content: center;
+    padding-block: 4px;
+    padding-inline: var(--space-md);
+    color: var(--color-border);
+    background: var(--color-bg);
+    overflow: hidden;
+  }
+
+  .stave-divider svg {
+    width: 100%;
+    max-width: 720px;
+    height: 28px;
+    display: block;
+  }
+
   .section {
     padding-block: var(--space-xl);
   }
@@ -415,16 +446,36 @@
       grid-template-columns: repeat(3, 1fr);
     }
   }
+
+  /* Progressive Enhancement: CSS Grid Subgrid for Equalized Card Baselines */
+  @supports (grid-template-rows: subgrid) {
+    @media (min-width: 640px) {
+      .grid-3col .card {
+        display: grid;
+        grid-row: span 3;
+        grid-template-rows: subgrid;
+        row-gap: var(--space-sm);
+        align-content: start;
+      }
+
+      .grid-3col .testimonial-card {
+        display: grid;
+        grid-row: span 2;
+        grid-template-rows: subgrid;
+        row-gap: var(--space-md);
+      }
+    }
+  }
 }
 
 @layer components {
-  /* Skip Link (WCAG 2.4.1) */
+  /* Skip Link (WCAG 2.4.1 — Theme-Safe AAA Contrast) */
   .skip-link {
     position: absolute;
     top: -9999px;
     left: var(--space-sm);
     background: var(--color-primary);
-    color: #ffffff !important;
+    color: var(--color-primary-text) !important;
     padding: var(--space-sm) var(--space-md);
     border-radius: var(--radius-sm);
     font-weight: 700;
@@ -463,7 +514,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    min-height: 40px;
+    min-height: var(--min-target-size);
     padding: 4px 10px;
     background: transparent;
     border: 1px solid transparent;
@@ -784,7 +835,8 @@
     border-color: var(--color-primary);
   }
 
-  .piano-octave-btn[aria-pressed="true"] {
+  .piano-octave-btn[aria-pressed="true"],
+  .piano-action-btn[aria-pressed="true"] {
     background: var(--color-primary);
     color: var(--color-primary-text) !important;
     border-color: var(--color-primary);
@@ -857,6 +909,7 @@
     min-width: 44px;
     height: 190px;
     background: linear-gradient(180deg, #f8f8f8 0%, #ffffff 85%, #eaeaea 100%);
+    color: #142321;
     border: 1px solid #c0c0c0;
     border-top: none;
     border-radius: 0 0 6px 6px;
@@ -870,14 +923,17 @@
     box-shadow: inset 0 -4px 6px rgba(0, 0, 0, 0.08), 1px 0 2px rgba(0,0,0,0.1);
     user-select: none;
     -webkit-user-select: none;
-    transition: transform 0.05s ease, background 0.1s ease;
+    touch-action: manipulation;
+    transform-origin: top center;
+    transition: transform 0.06s ease, background 0.1s ease, box-shadow 0.06s ease;
     z-index: 1;
   }
 
   .piano-key:active, .piano-key.active {
-    transform: translateY(3px);
+    transform: perspective(600px) rotateX(-2deg) translateY(3px);
     background: linear-gradient(180deg, #e8dfd8 0%, #f4e8e1 100%);
     border-color: var(--color-accent);
+    box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.14);
   }
 
   /* Black Sharp Keys - Positioned Realistically Overlapping the Column Seam */
@@ -901,13 +957,18 @@
     font-weight: 800;
     box-shadow: 2px 4px 8px rgba(0, 0, 0, 0.5), inset 0 -2px 3px rgba(255, 255, 255, 0.2);
     z-index: 5;
-    transition: transform 0.05s ease, background 0.1s ease;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    transform-origin: top center;
+    transition: transform 0.06s ease, background 0.1s ease, box-shadow 0.06s ease;
   }
 
   .piano-key-sharp:active, .piano-key-sharp.active {
-    transform: translateY(3px);
+    transform: perspective(600px) rotateX(-3deg) translateY(3px);
     background: linear-gradient(180deg, #5c2c15 0%, #3a1a0b 100%);
     border-color: var(--color-accent);
+    box-shadow: 1px 2px 4px rgba(0, 0, 0, 0.45);
   }
 
   .piano-key-sharp .piano-key-note {
@@ -943,7 +1004,21 @@
 
   .piano-key-note {
     font-size: 1.2rem;
-    color: var(--color-text-main);
+    color: #142321;
+  }
+
+  /* Respect reduced motion on piano key 3D dip */
+  @media (prefers-reduced-motion: reduce) {
+    .piano-key:active, .piano-key.active,
+    .piano-key-sharp:active, .piano-key-sharp.active {
+      transform: none;
+    }
+  }
+  [data-motion="reduced"] .piano-key:active,
+  [data-motion="reduced"] .piano-key.active,
+  [data-motion="reduced"] .piano-key-sharp:active,
+  [data-motion="reduced"] .piano-key-sharp.active {
+    transform: none !important;
   }
 
   kbd {
@@ -1155,17 +1230,19 @@
 
   .piano-fs-overlay-octave {
     display: flex;
-    gap: 4px;
+    gap: 8px;
   }
 
   .piano-fs-oct-btn {
-    padding: 6px 10px;
-    border-radius: 20px;
-    background: rgba(0, 0, 0, 0.45);
-    color: #fff;
-    font-size: 0.85rem;
+    min-width: var(--min-target-size);
+    min-height: var(--min-target-size);
+    padding: 6px 12px;
+    border-radius: var(--radius-full);
+    background: rgba(0, 0, 0, 0.65);
+    color: #ffffff;
+    font-size: 0.9rem;
     font-weight: 700;
-    border: 2px solid transparent;
+    border: 2px solid rgba(255, 255, 255, 0.35);
     cursor: pointer;
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
@@ -1173,11 +1250,123 @@
 
   .piano-fs-oct-btn[aria-pressed="true"] {
     background: var(--color-primary);
+    color: var(--color-primary-text) !important;
     border-color: var(--color-primary);
   }
 
   .piano-fs-oct-btn:hover {
-    background: rgba(0, 0, 0, 0.7);
+    background: rgba(0, 0, 0, 0.85);
+  }
+
+  /* Accessible Video Transcript Accordion */
+  .transcript-box {
+    background: var(--color-surface);
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+
+  .transcript-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    min-height: var(--min-target-size);
+    padding: var(--space-sm) var(--space-md);
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    color: var(--color-text-main);
+  }
+
+  .transcript-summary:hover {
+    background: var(--color-surface-subtle);
+  }
+
+  .transcript-body {
+    padding: var(--space-sm) var(--space-md) var(--space-md);
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: 0.95rem;
+  }
+
+  /* Plain-English Glossary inside FAQ */
+  .glossary-list {
+    display: grid;
+    gap: var(--space-sm);
+  }
+
+  .glossary-list dt {
+    font-weight: 700;
+    color: var(--color-primary);
+  }
+
+  .glossary-list dd {
+    margin-left: 0;
+    color: var(--color-text-main);
+  }
+
+  /* Matcher Output Preview (WCAG 3.3.6 Error Prevention) */
+  .matcher-output {
+    display: none;
+    margin-top: var(--space-lg);
+    padding: var(--space-md);
+    background: var(--color-surface-subtle);
+    border-radius: var(--radius-md);
+    border: 2px solid var(--color-primary);
+  }
+
+  .matcher-output-heading {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin-bottom: var(--space-xs);
+  }
+
+  .matcher-preview {
+    background: var(--color-surface);
+    color: var(--color-text-main);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: var(--space-sm) var(--space-md);
+    margin-bottom: var(--space-md);
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: var(--font-current-body);
+    font-size: 0.95rem;
+    line-height: 1.6;
+  }
+
+  .btn-surface {
+    background: var(--color-surface);
+    color: var(--color-text-main) !important;
+    border-color: var(--color-border);
+  }
+
+  .btn-surface:hover {
+    background: var(--color-surface-subtle);
+    border-color: var(--color-primary);
+  }
+
+  /* Direct Contact Cards & AAA Links */
+  .contact-cards-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    margin-top: var(--space-lg);
+  }
+
+  .contact-card {
+    padding: var(--space-md);
+  }
+
+  .contact-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--min-target-size);
+    font-size: 1.15rem;
+    font-weight: 700;
+    word-break: break-word;
   }
 
   body.piano-modal-open {
@@ -1296,7 +1485,7 @@
     height: 18px;
   }
 
-  /* Back to Top Accessible Button */
+  /* Back to Top Accessible Button (Theme-Safe AAA Contrast) */
   #btn-back-to-top {
     position: fixed;
     bottom: var(--space-lg);
@@ -1305,8 +1494,8 @@
     height: 52px;
     border-radius: var(--radius-full);
     background: var(--color-primary);
-    color: #ffffff;
-    border: 2px solid #ffffff;
+    color: var(--color-primary-text);
+    border: 2px solid var(--color-primary-text);
     box-shadow: var(--shadow-lg);
     display: none;
     align-items: center;
@@ -1327,13 +1516,25 @@
     fill: currentColor;
   }
 
-  /* Site Footer */
+  /* Site Footer (Strict Theme-Safe AAA Contrast Across All 4 Themes) */
   .site-footer {
-    background: var(--color-text-main);
+    background: #142321;
     color: #f0f4f3;
     padding-block: var(--space-xl);
     margin-top: auto;
     font-size: 0.95rem;
+    border-top: 2px solid var(--color-border);
+  }
+
+  [data-theme="dark"] .site-footer,
+  [data-theme="high-contrast"] .site-footer {
+    background: var(--color-surface);
+    color: var(--color-text-main);
+  }
+
+  [data-theme="monochrome"] .site-footer {
+    background: #000000;
+    color: #ffffff;
   }
 
   .footer-content {
@@ -1346,14 +1547,22 @@
 
   .footer-links {
     display: flex;
-    gap: var(--space-md);
+    gap: var(--space-xs) var(--space-md);
     list-style: none;
     flex-wrap: wrap;
   }
 
   .footer-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--min-target-size);
     color: #ffffff;
     text-decoration: underline;
+  }
+
+  [data-theme="dark"] .footer-links a,
+  [data-theme="high-contrast"] .footer-links a {
+    color: var(--color-primary);
   }
 }
 

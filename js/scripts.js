@@ -18,18 +18,35 @@
   // 1. Accessibility Preferences & Controller (WCAG 2.2 AAA & EAA)
   // ==========================================
   const docEl = document.documentElement;
+  const siteHeader = document.querySelector('.site-header');
   const a11yCollapseBtn = document.getElementById('a11y-collapse-toggle');
   const a11yToolbar = document.querySelector('.a11y-toolbar');
   const a11yStatusHint = document.getElementById('a11y-status-hint');
   const a11yCollapseIcon = document.getElementById('a11y-collapse-icon');
   const themeToggle = document.getElementById('theme-toggle');
+  const themeLabel = document.getElementById('theme-label');
   const fontToggle = document.getElementById('font-family-toggle');
   const fontLabel = document.getElementById('font-family-label');
   const bionicToggle = document.getElementById('bionic-toggle');
   const textSizeToggle = document.getElementById('text-size-toggle');
+  const textSizeLabel = document.getElementById('text-size-label');
   const spacingToggle = document.getElementById('spacing-toggle');
   const motionToggle = document.getElementById('motion-toggle');
   const a11yAnnouncer = document.getElementById('a11y-announcer');
+
+  // WCAG 2.2 SC 2.4.11 / 2.4.12: Keep dynamic scroll-padding-top matched to sticky header height
+  function syncHeaderOffset() {
+    if (siteHeader) {
+      const offset = Math.ceil(siteHeader.getBoundingClientRect().height) + 16;
+      docEl.style.setProperty('--header-offset', `${offset}px`);
+    }
+  }
+  syncHeaderOffset();
+  if (siteHeader && typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(syncHeaderOffset).observe(siteHeader);
+  } else {
+    window.addEventListener('resize', syncHeaderOffset, { passive: true });
+  }
 
   function announce(msg) {
     if (a11yAnnouncer) {
@@ -69,9 +86,25 @@
     });
   }
 
-  if (savedTheme !== 'light') {
-    docEl.setAttribute('data-theme', savedTheme);
+  const themeNames = {
+    'light': 'Light',
+    'dark': 'Dark',
+    'high-contrast': 'High Contrast',
+    'monochrome': 'Monochrome'
+  };
+
+  function applyTheme(theme) {
+    const valid = themeNames[theme] ? theme : 'light';
+    if (valid === 'light') {
+      docEl.removeAttribute('data-theme');
+    } else {
+      docEl.setAttribute('data-theme', valid);
+    }
+    const friendly = themeNames[valid];
+    if (themeLabel) themeLabel.textContent = friendly;
+    if (themeToggle) themeToggle.setAttribute('aria-label', `Theme: ${friendly}. Click to cycle theme`);
   }
+  applyTheme(savedTheme);
 
   // Restore Font Mode (Standard -> Atkinson Hyperlegible -> OpenDyslexic)
   function applyFontMode(font) {
@@ -130,7 +163,7 @@
   function enableBionicReading() {
     if (isBionicActive) return;
     const targets = document.querySelectorAll(
-      'main p, main li, main h1, main h2, main h3, main blockquote, main .card-text, main .faq-answer p, main .form-hint, main .section-lead, main .badge-chip'
+      'main p, main li, main h1, main h2, main h3, main blockquote, main .card-text, main .faq-answer p, main .glossary-list dd, main .form-hint, main .section-lead, main .badge-chip'
     );
 
     targets.forEach((el) => {
@@ -196,10 +229,27 @@
       setTimeout(enableBionicReading, 100);
     }
   }
-  if (savedTextSize !== 'normal') {
-    docEl.setAttribute('data-text-size', savedTextSize);
-    if (textSizeToggle) textSizeToggle.setAttribute('data-current', savedTextSize);
+  const textSizeNames = {
+    'normal': { short: 'A', label: 'Standard' },
+    'large': { short: 'A+', label: 'Large (+25%)' },
+    'xlarge': { short: 'A++', label: 'X-Large (+50%)' }
+  };
+
+  function applyTextSize(size) {
+    const valid = textSizeNames[size] ? size : 'normal';
+    if (valid === 'normal') {
+      docEl.removeAttribute('data-text-size');
+    } else {
+      docEl.setAttribute('data-text-size', valid);
+    }
+    if (textSizeLabel) textSizeLabel.textContent = textSizeNames[valid].short;
+    if (textSizeToggle) {
+      textSizeToggle.setAttribute('data-current', valid);
+      textSizeToggle.setAttribute('aria-label', `Text size: ${textSizeNames[valid].label}. Click to cycle text size`);
+    }
   }
+  applyTextSize(savedTextSize);
+
   if (savedSpacing) {
     docEl.setAttribute('data-text-spacing', 'expanded');
     if (spacingToggle) spacingToggle.setAttribute('aria-pressed', 'true');
@@ -216,19 +266,11 @@
       const current = docEl.getAttribute('data-theme') || 'light';
       const nextIdx = (themes.indexOf(current) + 1) % themes.length;
       const nextTheme = themes[nextIdx];
-      if (nextTheme === 'light') {
-        docEl.removeAttribute('data-theme');
-      } else {
-        docEl.setAttribute('data-theme', nextTheme);
-      }
+      applyTheme(nextTheme);
       localStorage.setItem('hwm_theme', nextTheme);
-      const label = `Theme: ${nextTheme}`;
-      themeToggle.setAttribute('aria-label', `${label}. Click to cycle theme`);
-      announce(`Visual theme updated to ${nextTheme}`);
+      announce(`Visual theme updated to ${themeNames[nextTheme]}`);
     });
   }
-
-
 
   // Text Sizing Cycler (SC 1.4.4 / 1.4.8: Normal -> Large +25% -> X-Large +50%)
   if (textSizeToggle) {
@@ -237,13 +279,9 @@
       const current = docEl.getAttribute('data-text-size') || 'normal';
       const nextIdx = (textSizes.indexOf(current) + 1) % textSizes.length;
       const nextSize = textSizes[nextIdx];
-      if (nextSize === 'normal') {
-        docEl.removeAttribute('data-text-size');
-      } else {
-        docEl.setAttribute('data-text-size', nextSize);
-      }
+      applyTextSize(nextSize);
       localStorage.setItem('hwm_text_size', nextSize);
-      announce(`Text size set to ${nextSize}`);
+      announce(`Text size set to ${textSizeNames[nextSize].label}`);
     });
   }
 
@@ -283,34 +321,93 @@
     });
   }
 
-  // Mobile Navigation Drawer Toggle
+  // Mobile Navigation Drawer Toggle with Focus Management & Outside-Click Dismissal
   const navToggleBtn = document.getElementById('nav-toggle');
   const primaryNavMenu = document.getElementById('primary-nav-menu');
+  const navBar = document.querySelector('.navbar');
 
   if (navToggleBtn && primaryNavMenu) {
+    const navLinksList = Array.from(primaryNavMenu.querySelectorAll('.nav-link'));
+
+    function closeMobileNav(returnFocus) {
+      if (!primaryNavMenu.classList.contains('nav-open')) return;
+      primaryNavMenu.classList.remove('nav-open');
+      navToggleBtn.setAttribute('aria-expanded', 'false');
+      if (returnFocus) navToggleBtn.focus();
+      announce('Navigation menu closed');
+    }
+
     navToggleBtn.addEventListener('click', () => {
       const isExpanded = navToggleBtn.getAttribute('aria-expanded') === 'true';
-      navToggleBtn.setAttribute('aria-expanded', !isExpanded);
-      primaryNavMenu.classList.toggle('nav-open');
+      if (isExpanded) {
+        closeMobileNav(false);
+      } else {
+        navToggleBtn.setAttribute('aria-expanded', 'true');
+        primaryNavMenu.classList.add('nav-open');
+        announce('Navigation menu opened');
+        if (navLinksList.length) navLinksList[0].focus();
+      }
     });
 
     // Close menu when a navigation link is clicked
-    primaryNavMenu.querySelectorAll('.nav-link').forEach((link) => {
+    navLinksList.forEach((link) => {
       link.addEventListener('click', () => {
-        navToggleBtn.setAttribute('aria-expanded', 'false');
-        primaryNavMenu.classList.remove('nav-open');
+        closeMobileNav(false);
       });
     });
 
-    // Close menu with Escape key (WCAG 2.1.2 No Keyboard Trap)
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && primaryNavMenu.classList.contains('nav-open')) {
-        primaryNavMenu.classList.remove('nav-open');
-        navToggleBtn.setAttribute('aria-expanded', 'false');
-        navToggleBtn.focus();
-        announce('Navigation menu closed');
+    // Close menu on outside click
+    document.addEventListener('click', (e) => {
+      if (primaryNavMenu.classList.contains('nav-open') && navBar && !navBar.contains(e.target)) {
+        closeMobileNav(false);
       }
     });
+
+    // Keyboard Trap Containment & Escape Dismissal (WCAG 2.1.2 / 2.4.3)
+    document.addEventListener('keydown', (e) => {
+      if (!primaryNavMenu.classList.contains('nav-open')) return;
+      if (e.key === 'Escape') {
+        closeMobileNav(true);
+        return;
+      }
+      if (e.key === 'Tab' && navLinksList.length) {
+        const firstEl = navToggleBtn;
+        const lastEl = navLinksList[navLinksList.length - 1];
+        if (e.shiftKey && document.activeElement === firstEl) {
+          e.preventDefault();
+          lastEl.focus();
+        } else if (!e.shiftKey && document.activeElement === lastEl) {
+          e.preventDefault();
+          firstEl.focus();
+        }
+      }
+    });
+
+    // Scroll-Aware Active Section Indicator (WCAG AAA SC 2.4.8 Location)
+    if (typeof IntersectionObserver !== 'undefined') {
+      const linkById = new Map();
+      navLinksList.forEach((link) => {
+        const href = link.getAttribute('href');
+        if (href && href.startsWith('#')) {
+          linkById.set(href.slice(1), link);
+        }
+      });
+
+      const sectionObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            navLinksList.forEach((l) => l.removeAttribute('aria-current'));
+            const activeLink = linkById.get(entry.target.id);
+            if (activeLink) activeLink.setAttribute('aria-current', 'location');
+          }
+        });
+      }, { rootMargin: '-25% 0px -60% 0px', threshold: 0 });
+
+      linkById.forEach((_, id) => {
+        const sec = document.getElementById(id);
+        if (sec) sectionObserver.observe(sec);
+      });
+    }
   }
 
   // ==========================================
@@ -318,24 +415,79 @@
   // ==========================================
   let audioCtx = null;
   let currentOctaveMultiplier = 1.0; // 1.0 = C4-C5; 0.5 = C3-C4 (Bass)
+  let isPianoMuted = localStorage.getItem('hwm_piano_muted') === 'true';
 
   const octave3Btn = document.getElementById('octave-3-btn');
   const octave4Btn = document.getElementById('octave-4-btn');
+  const pianoMuteBtn = document.getElementById('piano-mute-btn');
+  const pianoMuteIcon = document.getElementById('piano-mute-icon');
+  const pianoMuteLabel = document.getElementById('piano-mute-label');
+  const pianoKeys = Array.from(document.querySelectorAll('.piano-keyboard button'));
+
+  function applyMuteState(muted) {
+    isPianoMuted = muted;
+    if (pianoMuteBtn) {
+      pianoMuteBtn.setAttribute('aria-pressed', String(muted));
+      pianoMuteBtn.setAttribute(
+        'aria-label',
+        muted ? 'Unmute piano audio' : 'Mute piano audio for silent visual exploration'
+      );
+    }
+    if (pianoMuteIcon) pianoMuteIcon.textContent = muted ? '🔇' : '🔊';
+    if (pianoMuteLabel) pianoMuteLabel.textContent = muted ? 'Sound: Muted' : 'Sound: On';
+    localStorage.setItem('hwm_piano_muted', String(muted));
+  }
+  applyMuteState(isPianoMuted);
+
+  if (pianoMuteBtn) {
+    pianoMuteBtn.addEventListener('click', () => {
+      applyMuteState(!isPianoMuted);
+      announce(isPianoMuted ? 'Piano audio muted for silent visual mode' : 'Piano audio enabled');
+    });
+  }
+
+  function updateKeyAriaLabels(baseOctave) {
+    pianoKeys.forEach((key) => {
+      const note = key.getAttribute('data-note') || '';
+      const kbdEl = key.querySelector('.piano-key-kbd');
+      const kbdHint = kbdEl ? ` (Key ${kbdEl.textContent.trim()})` : '';
+      if (note === 'C5') {
+        key.setAttribute('aria-label', `Play natural note C${baseOctave + 1}${kbdHint}`);
+      } else if (note.endsWith('#')) {
+        const letter = note.charAt(0);
+        key.setAttribute('aria-label', `Play sharp note ${letter} sharp ${baseOctave}${kbdHint}`);
+      } else {
+        key.setAttribute('aria-label', `Play natural note ${note}${baseOctave}${kbdHint}`);
+      }
+    });
+  }
+
+  function setOctave(octaveNumber, shouldAnnounce) {
+    const isBass = octaveNumber === 3;
+    currentOctaveMultiplier = isBass ? 0.5 : 1.0;
+
+    if (octave3Btn) octave3Btn.setAttribute('aria-pressed', String(isBass));
+    if (octave4Btn) octave4Btn.setAttribute('aria-pressed', String(!isBass));
+
+    const fsOct3 = document.getElementById('fs-octave-3-btn');
+    const fsOct4 = document.getElementById('fs-octave-4-btn');
+    if (fsOct3) fsOct3.setAttribute('aria-pressed', String(isBass));
+    if (fsOct4) fsOct4.setAttribute('aria-pressed', String(!isBass));
+
+    updateKeyAriaLabels(isBass ? 3 : 4);
+
+    if (shouldAnnounce) {
+      announce(
+        isBass
+          ? 'Piano register shifted to Lower Bass Octave C3 to C4'
+          : 'Piano register shifted to Standard Octave C4 to C5'
+      );
+    }
+  }
 
   if (octave3Btn && octave4Btn) {
-    octave3Btn.addEventListener('click', () => {
-      currentOctaveMultiplier = 0.5;
-      octave3Btn.setAttribute('aria-pressed', 'true');
-      octave4Btn.setAttribute('aria-pressed', 'false');
-      announce('Piano register shifted to Lower Bass Octave C3 to C4');
-    });
-
-    octave4Btn.addEventListener('click', () => {
-      currentOctaveMultiplier = 1.0;
-      octave4Btn.setAttribute('aria-pressed', 'true');
-      octave3Btn.setAttribute('aria-pressed', 'false');
-      announce('Piano register shifted to Standard Octave C4 to C5');
-    });
+    octave3Btn.addEventListener('click', () => setOctave(3, true));
+    octave4Btn.addEventListener('click', () => setOctave(4, true));
   }
 
   function initAudio() {
@@ -368,13 +520,15 @@
   };
 
   function playTone(freq) {
-    initAudio();
-    if (!audioCtx) return;
-
     // Optional haptic tap on mobile devices (EAA / Sensory ergonomics)
     if (navigator.vibrate) {
       try { navigator.vibrate(12); } catch (e) {}
     }
+
+    if (isPianoMuted) return;
+
+    initAudio();
+    if (!audioCtx) return;
 
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
@@ -396,9 +550,9 @@
     osc.stop(now + 1.2);
   }
 
-  const pianoKeys = Array.from(document.querySelectorAll('.piano-keyboard button'));
   pianoKeys.forEach((key, index) => {
     const note = key.getAttribute('data-note');
+    let lastPointerTime = 0;
 
     function trigger() {
       key.classList.add('active');
@@ -409,7 +563,18 @@
       setTimeout(() => key.classList.remove('active'), 200);
     }
 
-    key.addEventListener('click', trigger);
+    // Immediate zero-latency playback & multi-touch chord support
+    key.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      lastPointerTime = Date.now();
+      trigger();
+    });
+
+    // Fallback for assistive tech / programmatic click without double-triggering
+    key.addEventListener('click', () => {
+      if (Date.now() - lastPointerTime < 400) return;
+      trigger();
+    });
 
     // Roving Tabindex & Arrow Navigation (WCAG 2.1.1 / 2.4.3 APG Toolbar Pattern)
     key.addEventListener('keydown', (e) => {
@@ -525,6 +690,9 @@
     if (screen.orientation && screen.orientation.unlock) {
       try { screen.orientation.unlock(); } catch (e) {}
     }
+    if (pianoFullscreenBtn && pianoFullscreenBtn.offsetParent !== null) {
+      pianoFullscreenBtn.focus();
+    }
     announce('Exited fullscreen piano');
   }
 
@@ -574,6 +742,9 @@
       }
     }
 
+    if (pianoFsCloseBtn) {
+      setTimeout(() => pianoFsCloseBtn.focus(), 100);
+    }
     announce('Entered fullscreen piano mode. Play with full width.');
   }
 
@@ -592,27 +763,13 @@
     pianoFsCloseBtn.addEventListener('click', closePianoFullscreen);
   }
 
-  // Overlay octave buttons — mirror the main octave buttons
+  // Overlay octave buttons — mirror the main octave buttons via shared setOctave helper
   if (fsOctave3Btn) {
-    fsOctave3Btn.addEventListener('click', () => {
-      currentOctaveMultiplier = 0.5;
-      octave3Btn.setAttribute('aria-pressed', 'true');
-      octave4Btn.setAttribute('aria-pressed', 'false');
-      fsOctave3Btn.setAttribute('aria-pressed', 'true');
-      fsOctave4Btn.setAttribute('aria-pressed', 'false');
-      announce('Piano register shifted to Lower Bass Octave C3 to C4');
-    });
+    fsOctave3Btn.addEventListener('click', () => setOctave(3, true));
   }
 
   if (fsOctave4Btn) {
-    fsOctave4Btn.addEventListener('click', () => {
-      currentOctaveMultiplier = 1.0;
-      octave4Btn.setAttribute('aria-pressed', 'true');
-      octave3Btn.setAttribute('aria-pressed', 'false');
-      fsOctave4Btn.setAttribute('aria-pressed', 'true');
-      fsOctave3Btn.setAttribute('aria-pressed', 'false');
-      announce('Piano register shifted to Standard Octave C4 to C5');
-    });
+    fsOctave4Btn.addEventListener('click', () => setOctave(4, true));
   }
 
   // Handle Escape key to exit fullscreen piano
@@ -647,6 +804,7 @@
   // ==========================================
   const matcherForm = document.getElementById('lesson-matcher-form');
   const matcherOutput = document.getElementById('matcher-output');
+  const matcherPreview = document.getElementById('matcher-preview');
   const mailtoBtn = document.getElementById('matcher-email-btn');
   const whatsappBtn = document.getElementById('matcher-whatsapp-btn');
   const copyBtn = document.getElementById('matcher-copy-btn');
@@ -688,11 +846,15 @@ Thank you!`;
         whatsappBtn.href = `https://wa.me/447513885245?text=${waText}`;
       }
 
+      if (matcherPreview) {
+        matcherPreview.textContent = currentEnquiryText;
+      }
+
       if (matcherOutput) {
         matcherOutput.style.display = 'block';
         matcherOutput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         matcherOutput.focus();
-        announce('Your personalized lesson enquiry has been generated below.');
+        announce('Your personalized lesson enquiry has been generated below. You can review the message and send via WhatsApp, email, or copy it.');
       }
     });
   }
