@@ -1,6 +1,6 @@
 **Website Experiment**
 
-I am redesigning a music school page.
+Currently, I am redesigning a music school page.
 
 Design: Onepage layout.
 Fun: Interractive keyboard that works full screen on small screens.
